@@ -1,14 +1,14 @@
 {
-  "name": "@inkmoonlab/agent-fuse",
-  "version": "0.1.0",
+  "name": "@inkmoonstudio/agent-fuse",
+  "version": "0.1.1",
   "description": "A circuit breaker for local AI coding agents. Pauses Claude Code, Codex and friends when they flood your machine with windows, processes, deletes or disk writes.",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/inkmoonlab/agent-fuse.git"
+    "url": "git+https://github.com/inkmoonstudio/agent-fuse.git"
   },
-  "homepage": "https://github.com/inkmoonlab/agent-fuse#readme",
+  "homepage": "https://github.com/inkmoonstudio/agent-fuse#readme",
   "bugs": {
-    "url": "https://github.com/inkmoonlab/agent-fuse/issues"
+    "url": "https://github.com/inkmoonstudio/agent-fuse/issues"
   },
   "type": "module",
   "main": "./dist/index.js",

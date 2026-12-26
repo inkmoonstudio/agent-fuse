@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.1 — 2026-12-26
+
+- **New name:** the package is now `@inkmoonstudio/agent-fuse` and the repository is
+  `inkmoonstudio/agent-fuse`. The command is still `agent-fuse`, and nothing else changed.
+  To switch: `npm uninstall -g @inkmoonlab/agent-fuse`, then
+  `npm install -g @inkmoonstudio/agent-fuse` and `agent-fuse install`.
+- In a GitHub workflow, write `uses: inkmoonstudio/agent-fuse@v0`.
+
 ## 0.1.0 — 2026-12-06
 
 First public release. macOS; Claude Code and Codex hooks; any command with `agent-fuse run`.

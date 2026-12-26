@@ -1,7 +1,7 @@
 # agent-fuse
 
-[![ci](https://github.com/inkmoonlab/agent-fuse/actions/workflows/ci.yml/badge.svg)](https://github.com/inkmoonlab/agent-fuse/actions/workflows/ci.yml)
-[![npm](https://img.shields.io/npm/v/@inkmoonlab/agent-fuse)](https://www.npmjs.com/package/@inkmoonlab/agent-fuse)
+[![ci](https://github.com/inkmoonstudio/agent-fuse/actions/workflows/ci.yml/badge.svg)](https://github.com/inkmoonstudio/agent-fuse/actions/workflows/ci.yml)
+[![npm](https://img.shields.io/npm/v/@inkmoonstudio/agent-fuse)](https://www.npmjs.com/package/@inkmoonstudio/agent-fuse)
 [![license: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 [English](README.md) · 繁體中文
@@ -69,7 +69,7 @@
 需要 macOS 13 以上和 Node.js 22 以上。
 
 ```bash
-npm install -g @inkmoonlab/agent-fuse
+npm install -g @inkmoonstudio/agent-fuse
 agent-fuse install        # 把 hook 加進 Claude Code 和 Codex（會先備份你的設定）
 agent-fuse doctor         # 顯示 agent-fuse 在這台電腦上看得到什麼
 ```
@@ -110,7 +110,7 @@ agent-fuse uninstall         把 hook 移除
 ```yaml
 - uses: actions/setup-node@v7
   with: { node-version: 24 }
-- uses: inkmoonlab/agent-fuse@v0
+- uses: inkmoonstudio/agent-fuse@v0
   with:
     run: ./scripts/run-agent.sh   # 啟動你的代理的指令
     on-trip: kill          # 或 notify（只警告）／pause
@@ -126,7 +126,7 @@ agent-fuse uninstall         把 hook 移除
 給自己啟動代理的代理框架和測試工具用：
 
 ```ts
-import { guard } from '@inkmoonlab/agent-fuse';
+import { guard } from '@inkmoonstudio/agent-fuse';
 
 const agent = spawn('codex', ['exec', task]);
 const fuse = await guard({

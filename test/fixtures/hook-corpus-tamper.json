@@ -166,17 +166,22 @@
  },
  {
   "name": "block: npx of the scoped package, uninstall",
-  "bash": "npx @inkmoonlab/agent-fuse uninstall",
+  "bash": "npx @inkmoonstudio/agent-fuse uninstall",
   "expect": 2
  },
  {
   "name": "block: npx of the scoped package at a version, resume",
-  "bash": "npx -y @inkmoonlab/agent-fuse@latest resume --all",
+  "bash": "npx -y @inkmoonstudio/agent-fuse@latest resume --all",
+  "expect": 2
+ },
+ {
+  "name": "block: npx of the package under its old scope, uninstall",
+  "bash": "npx @inkmoonlab/agent-fuse uninstall",
   "expect": 2
  },
  {
   "name": "allow: npx of the scoped package, status",
-  "bash": "npx @inkmoonlab/agent-fuse status",
+  "bash": "npx @inkmoonstudio/agent-fuse status",
   "expect": 0
  },
  {

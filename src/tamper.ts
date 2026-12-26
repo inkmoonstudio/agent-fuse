@@ -80,7 +80,7 @@ function prog(c: SimpleCommand): string {
   return (c.argv[0] ?? '').split('/').pop()!;
 }
 
-/** The npm package as `npx` takes it: `agent-fuse`, `@inkmoonlab/agent-fuse`, `…@latest`. */
+/** The npm package as `npx` takes it: `agent-fuse`, `@inkmoonstudio/agent-fuse`, `…@latest`. */
 const PACKAGE_SPEC = /^(@[\w.-]+\/)?agent-fuse(@[\w.^~<>=*-]+)?$/;
 
 /** The agent-fuse subcommand this command runs, if it runs agent-fuse at all. */

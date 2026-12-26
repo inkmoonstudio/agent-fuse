@@ -6,7 +6,7 @@ and sits in your agents' hooks. Problems in any of that are worth reporting priv
 ## Reporting
 
 Use GitHub's private reporting: **Security → Report a vulnerability** on this repository
-(or [this link](https://github.com/inkmoonlab/agent-fuse/security/advisories/new)). Please do
+(or [this link](https://github.com/inkmoonstudio/agent-fuse/security/advisories/new)). Please do
 not open a public issue for something that could be abused before a fix is out.
 
 Include what you did, what happened, the agent-fuse version and OS, and the smallest command or
