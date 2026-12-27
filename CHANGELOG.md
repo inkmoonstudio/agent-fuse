@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.2 — 2026-12-27
+
+- **Security:** taking a snapshot no longer runs programs that a repository's own settings name
+  (`core.fsmonitor`, hooks, hooks defined in the config, content filters, a lazy fetch). Before,
+  a folder that arrived with a prepared `.git` inside, or an agent that changed `.git/config`,
+  could have a command run by the daemon when a rule tripped. A plain `git clone` does not bring
+  such settings along. Filters from your own `~/.gitconfig`, such as Git LFS, keep working.
+  Update with `npm install -g @inkmoonstudio/agent-fuse@latest`, then `agent-fuse restart`.
+
 ## 0.1.1 — 2026-12-26
 
 - **New name:** the package is now `@inkmoonstudio/agent-fuse` and the repository is

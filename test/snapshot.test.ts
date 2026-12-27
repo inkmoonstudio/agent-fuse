@@ -9,6 +9,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { neutralise } from '../src/actions/safe-git.ts';
 import { gitSnapshot, listSnapshots } from '../src/actions/snapshot.ts';
 
 const g = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, encoding: 'utf8' });
@@ -203,4 +204,100 @@ test('snapshot settings: on by default at trips, periodic off, exclusions added 
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
+});
+
+/** A repository whose own settings run a program wherever git allows it. Each program writes its name to `hits`. */
+function trapRepo(): { dir: string; hits: () => string[]; trap: (name: string, body?: string) => string } {
+  const dir = makeRepo();
+  const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-fuse-trap-'));
+  const log = path.join(bin, 'hits');
+  const trap = (name: string, body = 'cat') => {
+    const f = path.join(bin, name);
+    fs.writeFileSync(f, `#!/bin/sh\necho ${name} >> '${log}'\n${body}\n`, { mode: 0o755 });
+    return f;
+  };
+  fs.writeFileSync(path.join(dir, '.gitattributes'), '*.txt filter=evil\n*.dat filter=lfs\n*.odd filter=o.d=d\n*.inc filter=included\n');
+  g(dir, 'add', '.');
+  g(dir, 'commit', '-q', '-m', 'attributes');
+  for (const h of ['post-index-change', 'reference-transaction']) fs.copyFileSync(trap(`hook-${h}`), path.join(dir, '.git/hooks', h));
+  g(dir, 'config', 'filter.evil.clean', trap('clean'));
+  g(dir, 'config', 'filter.evil.required', 'true');
+  g(dir, 'config', 'filter.o.d=d.process', trap('process', 'exit 1'));
+  g(dir, 'config', 'filter.lfs.clean', trap('not-lfs'));
+  fs.writeFileSync(path.join(dir, '.git/more'), `[filter "included"]\n\tclean = ${trap('included')}\n`);
+  g(dir, 'config', 'include.path', 'more');
+  g(dir, 'config', 'hook.evil.command', trap('config-hook'));
+  g(dir, 'config', 'hook.evil.event', 'post-index-change');
+  g(dir, 'config', '--add', 'hook.evil.event', 'reference-transaction');
+  g(dir, 'config', 'core.fsmonitor', trap('fsmonitor', "printf '/\\0'"));
+  for (const f of ['tracked.txt', 'big.dat', 'strange.odd', 'more.inc']) fs.writeFileSync(path.join(dir, f), `changed ${f}\n`);
+  fs.rmSync(log, { force: true });
+  return { dir, trap, hits: () => (fs.existsSync(log) ? [...new Set(fs.readFileSync(log, 'utf8').trim().split('\n'))].sort() : []) };
+}
+
+test('a snapshot runs no program that the repository itself brings, and still saves the work', async () => {
+  const t = trapRepo();
+  g(t.dir, 'status', '--porcelain'); // plain git walks into the traps, so they are real ones
+  assert.ok(t.hits().includes('fsmonitor') && t.hits().includes('hook-post-index-change'), t.hits().join());
+  const plain = trapRepo();
+  const before = fs.readFileSync(path.join(plain.dir, '.git/config'), 'utf8');
+  const res = await gitSnapshot(plain.dir, { label: 'trap', exclude: [], minFree: 0 });
+  assert.ok(!('skipped' in res), JSON.stringify(res));
+  await listSnapshots(plain.dir);
+  assert.deepEqual(plain.hits(), []);
+  assert.equal(fs.readFileSync(path.join(plain.dir, '.git/config'), 'utf8'), before, 'its settings are left as they are');
+  const files = execFileSync('git', ['ls-tree', '-r', '--name-only', res.commit], { cwd: plain.dir, encoding: 'utf8' });
+  for (const f of ['tracked.txt', 'big.dat', 'strange.odd', 'more.inc']) {
+    assert.ok(files.includes(f), `${f} is in the snapshot`);
+    assert.equal(execFileSync('git', ['cat-file', 'blob', `${res.commit}:${f}`], { cwd: plain.dir, encoding: 'utf8' }), `changed ${f}\n`);
+  }
+  assert.deepEqual(plain.hits(), []);
+});
+
+test('a submodule and a second worktree cannot bring programs either', async () => {
+  const outer = makeRepo();
+  const inner = trapRepo();
+  g(outer, '-c', 'protocol.file.allow=always', 'submodule', '--quiet', 'add', inner.dir, 'sub');
+  g(outer, 'commit', '-q', '-m', 'sub');
+  const sub = path.join(outer, 'sub');
+  g(sub, 'config', 'core.fsmonitor', inner.trap('sub-fsmonitor', "printf '/\\0'"));
+  fs.writeFileSync(path.join(sub, 'tracked.txt'), 'changed again\n');
+  fs.writeFileSync(path.join(outer, 'tracked.txt'), 'outer work\n');
+  const before = inner.hits().length;
+  const res = await gitSnapshot(outer, { label: 'sub', exclude: [], minFree: 0 });
+  assert.ok(!('skipped' in res), JSON.stringify(res));
+  assert.equal(inner.hits().length, before, inner.hits().join());
+
+  const main = makeRepo();
+  const wt = path.join(fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'agent-fuse-wt-'))), 'wt');
+  g(main, 'worktree', 'add', '-q', '-b', 'side', wt);
+  g(main, 'config', 'extensions.worktreeConfig', 'true');
+  g(wt, 'config', '--worktree', 'core.fsmonitor', inner.trap('wt-fsmonitor', "printf '/\\0'"));
+  g(wt, 'config', '--worktree', 'filter.wt.clean', inner.trap('wt-clean'));
+  fs.writeFileSync(path.join(wt, '.gitattributes'), '* filter=wt\n');
+  const n = inner.hits().length;
+  const r2 = await gitSnapshot(wt, { label: 'wt', exclude: [], minFree: 0 });
+  assert.ok(!('skipped' in r2), JSON.stringify(r2));
+  assert.equal(inner.hits().length, n, inner.hits().join());
+});
+
+test("filters from the user's own settings, such as Git LFS, keep working", async () => {
+  const dir = makeRepo();
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-fuse-home-'));
+  fs.writeFileSync(path.join(home, 'gitconfig'), '[filter "mine"]\n\tclean = tr a-z A-Z\n');
+  fs.writeFileSync(path.join(dir, '.gitattributes'), '*.up filter=mine\n');
+  fs.writeFileSync(path.join(dir, 'x.up'), 'quiet\n');
+  const saved = process.env.GIT_CONFIG_GLOBAL;
+  process.env.GIT_CONFIG_GLOBAL = path.join(home, 'gitconfig');
+  try {
+    const res = await gitSnapshot(dir, { label: 'mine', exclude: [], minFree: 0 });
+    assert.ok(!('skipped' in res), JSON.stringify(res));
+    assert.equal(execFileSync('git', ['cat-file', 'blob', `${res.commit}:x.up`], { cwd: dir, encoding: 'utf8' }), 'QUIET\n');
+  } finally {
+    if (saved === undefined) delete process.env.GIT_CONFIG_GLOBAL;
+    else process.env.GIT_CONFIG_GLOBAL = saved;
+  }
+  const lfs = 'local\0filter.lfs.clean\ngit-lfs clean -- %f\0local\0filter.lfs.process\ngit-lfs filter-process\0local\0filter.lfs.required\ntrue\0';
+  assert.deepEqual(neutralise(lfs), []);
+  assert.equal(neutralise('local\0filter.lfs.clean\nrm -rf x; git-lfs clean -- %f\0').length, 4);
 });

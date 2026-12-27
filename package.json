@@ -1,6 +1,6 @@
 {
   "name": "@inkmoonstudio/agent-fuse",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "A circuit breaker for local AI coding agents. Pauses Claude Code, Codex and friends when they flood your machine with windows, processes, deletes or disk writes.",
   "repository": {
     "type": "git",

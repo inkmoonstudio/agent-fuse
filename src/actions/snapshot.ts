@@ -5,17 +5,18 @@
 // - the working tree, the real index, HEAD and branches are untouched;
 // - git never takes the real index lock (GIT_OPTIONAL_LOCKS=0, GIT_INDEX_FILE=<temp>);
 // - untracked files are included, ignored files are not.
+// No program the repository's own settings name is ever run (safe-git.ts).
 // Limits keep it cheap: files over `maxFile`, more than `maxTotal` bytes in all, files that
 // are only placeholders for cloud storage (size > 0 but no blocks on disk) are left out,
 // and the snapshot is marked partial. Folders under excluded roots (by real path, so
 // symlinks into ~/Library count) and the home folder itself are never snapshotted.
 
-import { execFile } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type { SnapshotInfo } from '../core/types.ts';
+import { safeGit } from './safe-git.ts';
 
 export interface SnapshotOptions {
   label: string;
@@ -45,24 +46,6 @@ export const SNAPSHOT_DEFAULTS: Omit<SnapshotOptions, 'label'> = {
 export type SnapshotResult = (SnapshotInfo & { reused: boolean }) | { skipped: string };
 
 const REFS = 'refs/agent-fuse/snapshots';
-
-function git(args: string[], opts: { cwd: string; env?: NodeJS.ProcessEnv; input?: string }): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const child = execFile(
-      'git',
-      args,
-      {
-        cwd: opts.cwd,
-        env: { ...process.env, GIT_OPTIONAL_LOCKS: '0', GIT_TERMINAL_PROMPT: '0', LC_ALL: 'C', ...opts.env },
-        timeout: 60_000,
-        maxBuffer: 64 * 1024 * 1024,
-        encoding: 'utf8',
-      },
-      (err, stdout) => (err ? reject(err) : resolve(stdout)),
-    );
-    if (opts.input !== undefined) child.stdin?.end(opts.input);
-  });
-}
 
 function real(p: string): string {
   try {
@@ -109,7 +92,9 @@ export async function gitSnapshot(dir: string, opts: Partial<SnapshotOptions> & 
   let tmpIndex: string | undefined;
   try {
     let top: string;
+    let git: Awaited<ReturnType<typeof safeGit>>;
     try {
+      git = await safeGit(dir);
       top = (await git(['rev-parse', '--show-toplevel'], { cwd: dir })).trim();
     } catch {
       return { skipped: 'not a git repository' };
@@ -210,6 +195,7 @@ export interface SnapshotListing {
 /** Snapshots of the repository that contains `dir`, newest first. */
 export async function listSnapshots(dir: string): Promise<SnapshotListing | undefined> {
   try {
+    const git = await safeGit(dir);
     const top = (await git(['rev-parse', '--show-toplevel'], { cwd: dir })).trim();
     const out = await git(['for-each-ref', '--sort=-creatordate', '--format=%(refname)%09%(objectname:short)%09%(creatordate:iso)%09%(subject)', REFS], { cwd: top });
     const snapshots = out
